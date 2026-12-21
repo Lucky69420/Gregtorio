@@ -4,31 +4,46 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="./">
-<title>Gregtorio · Terra</title>
+<title>Gregtorio · Resources</title>
 <link rel="icon" href="data:,">
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#111b20;color:#efefe6;font:14px system-ui;overflow:hidden}
-canvas{display:block;cursor:crosshair}
-header,footer{position:fixed;left:50%;transform:translateX(-50%);background:#101a20f7;border:1px solid #536166;box-shadow:0 6px 16px #0a161c44;display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:6px;max-width:98%;width:max-content;flex-wrap:wrap}
-header{top:14px;border-left:5px solid #fcb946}
-footer{bottom:14px;justify-content:center}
-strong{letter-spacing:2px;color:#ffc568}
-output{color:#a7e6cb}
-span{font:13px monospace;color:#d9dfdf}
-button{color:inherit;background:#25343b;padding:7px 12px;border:1px solid #516570;border-radius:4px;cursor:pointer;font-weight:600}
-button:hover,button:focus{border-color:#ffc568;color:#ffc568}
-#loading{position:fixed;top:44%;text-align:center;width:100%;font-size:20px}
-</style>
+<link rel="stylesheet" href="game.css?v=2">
 </head>
-<body>
-<canvas aria-label="Terra construction map"></canvas>
-<header><strong>GREGTORIO</strong><span id="coords">TERRA</span><output id="result">Foundation</output>
-<button id="save" disabled>Save</button><button id="load" disabled>Load</button></header>
+<body inert>
+<canvas id="map" aria-label="Terra construction map"></canvas>
+<header>
+  <svg width="32" height="32" viewBox="0 0 32 32" fill="#ffc15a" aria-hidden="true">
+    <path d="M2 28V12l9 5v-6l9 5 1-13h6l2 25z"/>
+    <path fill="#19242b" d="M6 21h4v4H6zm7 0h4v4h-4zm7 0h4v4h-4z"/>
+  </svg>
+  <strong>GREGTORIO</strong><span id="coords">TERRA</span>
+  <div class="spacer"></div>
+  <button id="save">Save</button><button id="load">Load</button>
+  <button id="inventory" aria-expanded="true" aria-controls="panel">Pack <kbd>I</kbd></button>
+</header>
+<aside id="panel">
+  <section>
+    <h2>Inventory <span id="capacity"></span></h2>
+    <progress id="meter" aria-label="Inventory capacity"></progress>
+    <div id="items"></div>
+  </section>
+  <section>
+    <h2>Hand crafting</h2>
+    <h3><canvas width="32" height="32" id="rig"></canvas>Test rig</h3>
+    <div id="recipe"></div>
+    <button id="craft">Craft rig <kbd>C</kbd></button>
+  </section>
+</aside>
 <div id="loading">Loading Terra…</div>
-<footer><span>WASD move · Wheel zoom</span><button id="rotate" disabled>R Rotate</button>
-<b>Test rig</b><span id="target"></span><span>Left build · Right remove</span></footer>
-<script src="game.js"></script>
+<output id="result" aria-live="polite">Click a deposit to gather materials</output>
+<div id="target" hidden></div>
+<footer>
+  <button id="mine" aria-pressed="true">Mine <kbd>M</kbd></button>
+  <button id="build" aria-pressed="false">Build <kbd>B</kbd></button>
+  <button id="rotate">Rotate <kbd>R</kbd></button>
+  <span>WASD move &nbsp; · &nbsp; Wheel zoom &nbsp; · &nbsp; Right click remove</span>
+</footer>
+<script src="art.js?v=2"></script>
+<script src="game.js?v=2"></script>
 <script src="_framework/blazor.webassembly.js" autostart="false"></script>
 <script>Blazor.start().catch(()=>document.querySelector('#loading').textContent='Unable to start. Check WebAssembly access and reload.')</script>
 </body></html>
