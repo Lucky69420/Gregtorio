@@ -40,6 +40,11 @@ Implement minimal vertical tests throughout, including persistence early; do not
 
 **Exit:** game launches, player moves/zooms, terrain reproduces from seed, footprint collisions reject atomically, cross-chunk coordinates work, headless tests run independently of Godot. No real factory completeness required.
 
+### 0.0.1.1 — Browser support
+
+- [x] Shared Core WebAssembly client, browser saves and Chromium playtest.
+- [ ] Verify public GitHub Pages deployment after repository Pages activation.
+
 ### 0.0.2 — Resources
 
 - [ ] Stable resource/material registries and definition validator.

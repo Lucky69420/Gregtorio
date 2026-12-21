@@ -13,9 +13,12 @@ public sealed class WorldFile(string path, FrozenDictionary<string, Building> ca
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
-    private Simulation Read(string file)
+    private Simulation Read(string file) => Decode(File.ReadAllText(file));
+
+    public string Encode(Simulation sim) => JsonSerializer.Serialize(sim.Capture(), Options);
+
+    public Simulation Decode(string json)
     {
-        string json = File.ReadAllText(file);
         var snapshot = JsonSerializer.Deserialize<Snapshot>(json, Options)
             ?? throw new InvalidDataException("Empty snapshot");
         // Reject omitted fields that would otherwise silently become zero.

@@ -20,7 +20,7 @@ dotnet build tests/Gregtorio.Core.Tests -m:1
 dotnet run --no-build --project tests/Gregtorio.Core.Tests
 ```
 
-Build all five projects and run the scripted scene check. Look for `Foundation smoke PASS`. The last command starts the game.
+Build all six projects and run the scripted scene check. Look for `Foundation smoke PASS`. The last command starts the game.
 
 ```sh
 dotnet build -m:1
@@ -42,3 +42,18 @@ F5 saves the last committed tick to `user://foundation.json`. F9 replaces the cu
 - Linux headless checks cover Core, content, saves and scripted scene behavior. Linux desktop playtesting covered movement, camera follow, zoom, rotation, cross-chunk placement, overlap rejection, removal and save/load. Windows and performance remain unverified. Inventory, production, power and logistics are later milestones.
 
 License not yet selected.
+
+## v0.0.1.1 Browser support
+
+The WebAssembly client runs the same C# simulation locally. Use a current desktop browser with WebAssembly and JavaScript enabled. Use WASD, wheel, R, left and right clicks as on desktop. Use the Save and Load buttons instead of browser function keys. Saves are manual and local to this browser profile and site. Clearing site data removes them. Background tabs pause. There is no account sync or mobile control scheme.
+
+Build and serve the release from the repository root with .NET 8 and Python 3.
+
+```sh
+dotnet publish src/Gregtorio.Web -c Release -o artifacts/web
+python -m http.server 3000 --directory artifacts/web/wwwroot
+```
+
+Open http://localhost:3000/ in a browser. For the optional UI regression test install Python Playwright and its Chromium browser, then run `python tests/browser_smoke.py http://localhost:3000/`. Set CHROMIUM to use an installed Chromium executable.
+
+For GitHub Pages, publish only the contents of wwwroot at the root of the gh-pages branch with an empty .nojekyll file to preserve _framework. Precompressed .gz and .br copies are optional. Select that branch and /(root) in Settings → Pages → Deploy from a branch. The account plan must support Pages for the repository visibility. Site visitors can access the compiled client. Deployments are manual.
