@@ -2,14 +2,60 @@
 window.startGame = (game, hz, units) => {
   const call = (name, ...args) => game.invokeMethod(name, ...args);
   const el = id => document.getElementById(id);
-  const canvas = document.querySelector("canvas");
+  const canvas = el("map");
   const ctx = canvas.getContext("2d");
   const keys = new Set();
   const slot = "gregtorio.foundation.v1";
-  let size = 40, rotated = false, pointer, dirty = true, region, lastRegion;
+  let size = innerHeight < 740 ? 32 : 40, rotated = false, pointer, dirty = true, region, lastRegion;
   let cameraX = 0, cameraY = 0;
   let player = call("Advance", 0, 0, 0);
   const report = text => el("result").textContent = text;
+
+  let mode = "mine", rigs = 0;
+  function icon(canvas, name) {
+    const c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.drawImage(art.sprites[name], 0, 0, canvas.width, canvas.height);
+  }
+  icon(el("rig"), "test_rig");
+  function row(item, recipe) {
+    const div = document.createElement("div");
+    div.className = "row";
+    const image = document.createElement("canvas");
+    image.width = image.height = 26;
+    icon(image, item.id.split(":")[1]);
+    const amount = document.createElement("span");
+    amount.textContent = recipe ? item.count + " / " + item.cost : item.count;
+    if (recipe && item.count >= item.cost) amount.className = "ready";
+    div.append(image, item.name, amount);
+    return div;
+  }
+  function refresh() {
+    const data = call("Inventory");
+    rigs = data.items.find(i => i.id === "base:test_rig").count;
+    el("capacity").textContent = data.used + " / " + data.capacity;
+    el("meter").max = data.capacity;
+    el("meter").value = data.used;
+    el("items").replaceChildren(...data.items.map(i => row(i, false)));
+    el("recipe").replaceChildren(...data.items.filter(i => i.cost).map(i => row(i, true)));
+    el("craft").disabled = !!data.craftError;
+    el("craft").title = data.craftError || "Craft one test rig";
+  }
+  function select(action) {
+    mode = action;
+    for (const id of ["mine", "build"]) el(id).setAttribute("aria-pressed", id === mode);
+    dirty = true;
+    report(mode === "mine" ? "Click to mine · Shift-click to return one" :
+      rigs ? "Click to place · R rotates" : "Craft a rig first");
+  }
+  el("mine").onclick = () => select("mine");
+  el("build").onclick = () => select("build");
+  el("craft").onclick = () => call("Act", 0, 0, false, "craft");
+  el("inventory").onclick = () => {
+    el("panel").hidden = !el("panel").hidden;
+    el("inventory").setAttribute("aria-expanded", !el("panel").hidden);
+  };
+  if (innerWidth < 850 || innerHeight < 620) el("inventory").click();
 
   function resize() {
     canvas.width = innerWidth;
@@ -22,10 +68,14 @@ window.startGame = (game, hz, units) => {
   addEventListener("keyup", e => keys.delete(e.code));
   addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    if (e.code === "KeyR") el("rotate").click();
+    const command = { KeyR:"rotate", KeyB:"build", KeyM:"mine", KeyI:"inventory", KeyC:"craft" }[e.code];
+    if (command) {
+      if (command === "craft" && el("craft").disabled) report(el("craft").title);
+      else el(command).click();
+    }
     keys.add(e.code);
   });
-  el("rotate").onclick = () => { rotated = !rotated; dirty = true; };
+  el("rotate").onclick = () => { rotated = !rotated; select("build"); };
   el("save").onclick = () => {
     try {
       const previous = localStorage.getItem(slot);
@@ -45,6 +95,7 @@ window.startGame = (game, hz, units) => {
       player = call("Advance", 0, 0, 0);
       lastRegion = null;
       dirty = true;
+      refresh();
       report("Loaded");
     } catch { report("Cannot read this save"); }
   };
@@ -54,44 +105,14 @@ window.startGame = (game, hz, units) => {
   canvas.oncontextmenu = e => e.preventDefault();
   canvas.onmousedown = e => {
     if (e.button === 0 || e.button === 2)
-      call("Build", ...tile(e), rotated, e.button === 2);
+      call("Act", ...tile(e), rotated, e.button === 2 ? "remove" :
+        mode === "mine" && e.shiftKey ? "return" : mode);
   };
   canvas.onwheel = e => {
     e.preventDefault();
     size = Math.max(16, Math.min(96, size - Math.sign(e.deltaY) * 8));
     dirty = true;
   };
-
-  const ground = ["#537255", "#886a50", "#64696a", "#31697c"];
-  const deposit = ["", "#c9dce6", "#ee9457", "#283237", "#ad8650"];
-  function box(x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  }
-  function paint(x, y, value) {
-    ctx.save();
-    ctx.translate(x * 32, y * 32);
-    const ore = (value >> 2) & 7;
-    const pattern = (x * 73 ^ y * 131) & 31;
-    box(0, 0, 32, 32, ground[value & 3]);
-    box(0, 0, 31, 31, pattern % 3 ? "#ffffff09" : "#0000000a");
-    box(4 + pattern % 16, 3 + pattern % 22, 7, 3, "#ffffff1c");
-    box(4, 6 + pattern % 19, 4, 4, "#10182023");
-    if (ore) {
-      box(4, 12, 24, 16, "#14212899");
-      box(7, 9, 18, 15, deposit[ore]);
-      box(10, 5, 10, 6, deposit[ore]);
-      box(10, 5, 10, 4, "#ffffff55");
-    }
-    if (value & 192) {
-      box(0, 0, 32, 32, "#15242c");
-      box(2, 2, 28, 26, "#526978");
-      box(2, 2, 28, 2, "#a9bac0");
-      box(6, 7, 20, 17, "#21313c");
-      for (let i = 0; i < 4; i++) box(8, 9 + i * 4, 16, 2, value & 128 ? "#ffc05b" : "#7894a0");
-    }
-    ctx.restore();
-  }
 
   function draw() {
     cameraX = Math.round(canvas.width / 2 - player.x * size / units);
@@ -104,29 +125,39 @@ window.startGame = (game, hz, units) => {
       lastRegion = key;
     }
     ctx.setTransform(size / 32, 0, 0, size / 32, cameraX, cameraY);
-    for (let i = 0; i < region.length; i++) paint(left + i % w, top + Math.floor(i / w), region[i]);
-    ctx.save();
-    ctx.translate(player.x * 32 / units, player.y * 32 / units);
-    box(-11, 6, 22, 6, "#12202a90");
-    box(-8, -6, 16, 16, "#1c2b36");
-    box(-6, -4, 12, 10, "#e67b38");
-    box(-8, -12, 16, 10, "#ffcf70");
-    box(-10, -6, 20, 3, "#ed9635");
-    box(-5, -3, 10, 5, "#173343");
-    box(-3, -3, 6, 2, "#8de5e7");
-    ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+    for (let i = 0; i < region.length; i++) art.paint(ctx, left + i % w, top + Math.floor(i / w), region[i]);
+    ctx.drawImage(art.sprites.player, player.x * 32 / units - 16, player.y * 32 / units - 16, 32, 32);
     el("coords").textContent = "TERRA  " + Math.floor(player.x / units) + ", " + Math.floor(player.y / units);
-    el("target").textContent = "";
+    const tip = el("target");
+    tip.hidden = true;
     if (!pointer) return;
-    const cells = call("Preview", ...tile(pointer), rotated);
-    el("target").textContent = cells.find(c => c.reason)?.reason || "Buildable";
+    const [tx, ty] = tile(pointer);
+    let cells;
+    if (mode === "mine") {
+      const info = call("Inspect", tx, ty);
+      cells = [{x:tx, y:ty, reason:info.name ? info.reason : null}];
+      if (!info.water && !info.name && info.reason !== "Occupied") return;
+      tip.textContent = info.name ? info.name + " · " + info.remaining + " left" : "Test rig";
+      if (info.water) tip.textContent = info.reason;
+      else if (info.reason === "Occupied") tip.textContent = "Rig · Right click to recover";
+      else if (info.reason) tip.textContent += " · " + info.reason;
+      if (info.name && info.reason !== "Occupied") tip.textContent += " · Shift-click to return";
+    } else {
+      cells = call("Preview", tx, ty, rotated);
+      tip.textContent = cells.find(c => c.reason)?.reason || (rigs ? "Buildable" : "Craft first");
+    }
+    tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(innerWidth - tip.offsetWidth - 8, pointer.clientX + 16)) + "px";
+    tip.style.top = Math.max(4, pointer.clientY - 48) + "px";
     ctx.strokeStyle = "white";
     ctx.lineWidth = 1.5;
     for (const cell of cells) {
       const x = cell.x * 32, y = cell.y * 32;
-      box(x, y, 32, 32, cell.reason ? "#fb5a4966" : "#72ffe249");
+      ctx.fillStyle = cell.reason || (mode === "build" && !rigs) ? "#fb5a4966" : "#72ffe249";
+      ctx.fillRect(x, y, 32, 32);
       ctx.strokeRect(x, y, 32, 32);
-      if (cell.reason) {
+      if (cell.reason || (mode === "build" && !rigs)) {
         ctx.beginPath();
         ctx.moveTo(x, y); ctx.lineTo(x + 32, y + 32);
         ctx.moveTo(x + 32, y); ctx.lineTo(x, y + 32);
@@ -147,6 +178,7 @@ window.startGame = (game, hz, units) => {
       const next = call("Advance", ticks, axis("KeyD", "KeyA"), axis("KeyS", "KeyW"));
       if (next.status) {
         report(next.status);
+        refresh();
         lastRegion = null;
         dirty = true;
       }
@@ -157,7 +189,8 @@ window.startGame = (game, hz, units) => {
     requestAnimationFrame(frame);
   }
   draw();
-  document.querySelectorAll("button").forEach(button => button.disabled = false);
+  refresh();
   el("loading").hidden = true;
+  document.body.removeAttribute("inert");
   requestAnimationFrame(frame);
 };

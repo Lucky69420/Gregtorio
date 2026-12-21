@@ -1,0 +1,37 @@
+{
+  "Version": 1,
+  "Capacity": 64,
+  "Water": { "Id": "base:water", "Name": "Water", "Unit": "mL" },
+  "Materials": [
+    { "Id": "base:iron", "Name": "Iron", "Color": "#C9DCE6" },
+    { "Id": "base:copper", "Name": "Copper", "Color": "#EE9457" },
+    { "Id": "base:carbon", "Name": "Carbon", "Color": "#283237" },
+    { "Id": "base:timber", "Name": "Timber", "Color": "#AD8650" },
+    { "Id": "base:rock", "Name": "Rock", "Color": "#A79F93" }
+  ],
+  "Items": [
+    { "Id": "base:iron_ore", "Name": "Iron ore", "Material": "base:iron" },
+    { "Id": "base:copper_ore", "Name": "Copper ore", "Material": "base:copper" },
+    { "Id": "base:coal", "Name": "Coal", "Material": "base:carbon" },
+    { "Id": "base:wood", "Name": "Wood", "Material": "base:timber" },
+    { "Id": "base:stone", "Name": "Stone", "Material": "base:rock" },
+    { "Id": "base:test_rig", "Name": "Test rig", "Material": "base:iron" }
+  ],
+  "Sources": [
+    { "Deposit": "Iron", "Id": "base:iron_ore", "Amount": 4 },
+    { "Deposit": "Copper", "Id": "base:copper_ore", "Amount": 4 },
+    { "Deposit": "Coal", "Id": "base:coal", "Amount": 4 },
+    { "Deposit": "Wood", "Id": "base:wood", "Amount": 4 },
+    { "Deposit": "Stone", "Id": "base:stone", "Amount": 4 }
+  ],
+  "Recipes": [
+    {
+      "Output": "base:test_rig",
+      "Inputs": [
+        { "Id": "base:stone", "Amount": 2 },
+        { "Id": "base:iron_ore", "Amount": 2 },
+        { "Id": "base:wood", "Amount": 1 }
+      ]
+    }
+  ]
+}

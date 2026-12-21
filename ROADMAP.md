@@ -1,7 +1,7 @@
 # Gregtorio — Development Roadmap
 
 **Specification:** revision 0.4 consolidated  
-**Current baseline:** Foundation implemented and verified on Linux with headless Godot .NET. Linux desktop playtest passed. Windows verification pending.
+**Current baseline:** Resources implemented. Tested in Chromium and headless Godot .NET on Linux. Windows verification pending.
 Read [GDD.md](GDD.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md).
 
 ## 1. Delivery strategy
@@ -43,15 +43,15 @@ Implement minimal vertical tests throughout, including persistence early; do not
 ### 0.0.1.1 — Browser support
 
 - [x] Shared Core WebAssembly client, browser saves and Chromium playtest.
-- [ ] Verify public GitHub Pages deployment after repository Pages activation.
+- [x] Verify public GitHub Pages deployment after repository Pages activation.
 
 ### 0.0.2 — Resources
 
-- [ ] Stable resource/material registries and definition validator.
-- [ ] Basic solid inventory, starter ores/fuel/water source data.
-- [ ] Manual mining, extraction depletion and basic recipes/crafting.
-- [ ] Inventory panel, resource tooltips and visible action feedback.
-- [ ] Serialize resource definitions by stable IDs and inventory quantities.
+- [x] Stable resource/material registries and definition validator.
+- [x] Basic solid inventory, starter ores/fuel/water source data.
+- [x] Manual mining, extraction depletion and basic recipes/crafting.
+- [x] Inventory panel, resource tooltips and visible action feedback.
+- [x] Serialize resource definitions by stable IDs and inventory quantities.
 
 **Exit:** gather starter resources and craft at least one placeable structure legitimately; no inaccessible prerequisites or free-debug-only production. Test counts, overflow and insufficient input.
 

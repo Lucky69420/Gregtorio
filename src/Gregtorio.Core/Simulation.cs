@@ -6,15 +6,19 @@ public abstract record Command;
 public sealed record Move(int X, int Y) : Command;
 public sealed record Place(Tile Anchor, string Definition, bool Rotated = false) : Command;
 public sealed record Remove(Tile Target) : Command;
+public sealed record Mine(Tile Target) : Command;
+public sealed record ReturnResource(Tile Target) : Command;
+public sealed record Craft(string Id) : Command;
 public sealed record Entity(long Id, Place Placement);
 public readonly record struct Player(int X, int Y)
 {
     public Tile Tile => new(0, X >> 8, Y >> 8);
 }
 public sealed record Snapshot(int Version, int Seed, long Tick, long NextId, Player Player,
-                              Building[] Definitions, Entity[] Entities);
+                              Building[] Definitions, Entity[] Entities,
+                              InventoryEntry[] Inventory, Depletion[] Depletions);
 
-public sealed class Simulation(int seed, FrozenDictionary<string, Building> buildings)
+public sealed partial class Simulation(int seed, FrozenDictionary<string, Building> buildings, ResourceData resources)
 {
     public const int Frequency = 60;
     public const int UnitsPerTile = 256;
@@ -40,9 +44,12 @@ public sealed class Simulation(int seed, FrozenDictionary<string, Building> buil
         for (int i = 0; i < commands.Length; i++)
             results[i] = commands[i] switch
             {
-                Place p => nextId == long.MaxValue ? "ID limit" : Install(new(nextId, p)),
+                Place p => nextId == long.MaxValue ? "ID limit" : Install(new(nextId, p), restoring: false),
                 Remove r => Dismantle(r.Target),
                 Move m => Walk(m),
+                Mine m => Extract(m.Target),
+                ReturnResource r => Refill(r.Target),
+                Craft c => Make(c.Id),
                 _ => "Unknown command"
             };
         Tick = tick;
@@ -61,7 +68,7 @@ public sealed class Simulation(int seed, FrozenDictionary<string, Building> buil
         return null;
     }
 
-    private string? Install(Entity entity)
+    private string? Install(Entity entity, bool restoring)
     {
         var p = entity.Placement;
         if (p?.Definition == null || !buildings.TryGetValue(p.Definition, out var building))
@@ -74,6 +81,13 @@ public sealed class Simulation(int seed, FrozenDictionary<string, Building> buil
         foreach (var t in cells)
             if (Blocked(t) is string reason) return reason;
 
+        // The placed entity now owns the item. Restored entities already paid this cost.
+        if (!resources.Items.ContainsKey(p.Definition)) return "Unknown building item";
+        if (!restoring)
+        {
+            if (Count(p.Definition) == 0) return "Craft first";
+            Spend(p.Definition, 1);
+        }
         entities.Add(entity.Id, entity);
         foreach (var t in cells)
         {
@@ -87,6 +101,7 @@ public sealed class Simulation(int seed, FrozenDictionary<string, Building> buil
     private string? Dismantle(Tile target)
     {
         if (At(target) is not Entity entity) return "Empty tile";
+        if (Used >= resources.Capacity) return "Inventory full";
         var p = entity.Placement;
         foreach (var t in buildings[p.Definition].Cells(p.Anchor, p.Rotated))
         {
@@ -95,26 +110,30 @@ public sealed class Simulation(int seed, FrozenDictionary<string, Building> buil
             if (chunk.Count == 0) chunks.Remove(t.Chunk);
         }
         entities.Remove(entity.Id);
+        Credit(p.Definition, 1);
         return null;
     }
 
     private Building[] Definitions() => buildings.Values.OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
-    public Snapshot Capture() => new(1, seed, Tick, nextId, Player, Definitions(), entities.Values.ToArray());
+    public Snapshot Capture() => new(2, seed, Tick, nextId, Player, Definitions(), entities.Values.ToArray(),
+        inventory.OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => new InventoryEntry(e.Key, e.Value)).ToArray(),
+        depletions.Values.OrderBy(d => d.Tile.Planet).ThenBy(d => d.Tile.Y).ThenBy(d => d.Tile.X).ToArray());
 
-    public static Simulation Restore(Snapshot s, FrozenDictionary<string, Building> catalog)
+    public static Simulation Restore(Snapshot s, FrozenDictionary<string, Building> catalog, ResourceData resources)
     {
-        if (s is not { Version: 1, Tick: >= 0 and < long.MaxValue, Definitions: not null, Entities: not null })
+        if (s is not { Version: 2, Tick: >= 0 and < long.MaxValue, Definitions: not null, Entities: not null })
             throw new InvalidDataException("Invalid snapshot or version");
-        var sim = new Simulation(s.Seed, catalog) { Tick = s.Tick, Player = s.Player };
+        var sim = new Simulation(s.Seed, catalog, resources) { Tick = s.Tick, Player = s.Player };
         if (!sim.Definitions().SequenceEqual(s.Definitions) ||
             Terrain.Sample(s.Seed, s.Player.Tile).Ground == Ground.Water)
             throw new InvalidDataException("Content mismatch or invalid spawn");
         foreach (var entity in s.Entities)
             if (entity == null || entity.Id < sim.nextId || entity.Id >= s.NextId ||
-                sim.Install(entity) != null)
+                sim.Install(entity, restoring: true) != null)
                 throw new InvalidDataException("Invalid entity or overlapping footprint");
         if (s.NextId < sim.nextId) throw new InvalidDataException("Invalid next ID");
         sim.nextId = s.NextId;
+        sim.RestoreResources(s);
         return sim;
     }
 }

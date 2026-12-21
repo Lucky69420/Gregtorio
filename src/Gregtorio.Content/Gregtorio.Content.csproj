@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Gregtorio.Core/Gregtorio.Core.csproj" />
     <EmbeddedResource Include="../../content/base/buildings.json" LogicalName="buildings.json" />
+    <EmbeddedResource Include="../../content/base/resources.json" LogicalName="resources.json" />
   </ItemGroup>
 </Project>

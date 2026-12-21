@@ -13,7 +13,7 @@ public readonly record struct Tile(int Planet, int X, int Y)
 }
 
 public enum Ground { Grass, Soil, Rock, Water }
-public enum Deposit { None, Iron, Copper, Coal, Wood }
+public enum Deposit { None, Iron, Copper, Coal, Wood, Stone }
 public readonly record struct Surface(Ground Ground, Deposit Deposit = Deposit.None);
 
 public static class Terrain
@@ -39,6 +39,7 @@ public static class Terrain
                 (5 or 6, -5 or -4) => new(Ground.Rock, Deposit.Copper),
                 (-6 or -5, 4 or 5) => new(Ground.Soil, Deposit.Coal),
                 (0 or 1, 6 or 7) => new(Ground.Grass, Deposit.Wood),
+                (3 or 4, 3 or 4) => new(Ground.Grass, Deposit.Stone),
                 _ => new(Ground.Grass)
             };
 
@@ -48,12 +49,25 @@ public static class Terrain
             uint Noise(int x, int y) => Mix(salt ^ Mix((uint)x) ^ Mix((uint)y + 1337)) % 100;
             var value = (3 * Noise(t.X >> 3, t.Y >> 3) + 2 * Noise(t.X >> 1, t.Y >> 1)
                          + Noise(t.X, t.Y)) / 6;
-            return new(value switch
+            var ground = value switch
             {
                 < 27 => Ground.Water,
                 < 46 => Ground.Soil,
                 < 71 => Ground.Grass,
                 _ => Ground.Rock
+            };
+
+            // Sample an independent 2×2 patch layer without changing the original terrain.
+            if (ground == Ground.Water || t.Planet != 0) return new(ground);
+            uint patch = Noise((t.X >> 1) + 531, (t.Y >> 1) - 1097);
+            return new(ground, patch switch
+            {
+                0 => Deposit.Iron,
+                1 => Deposit.Copper,
+                2 => Deposit.Coal,
+                3 => Deposit.Wood,
+                4 => Deposit.Stone,
+                _ => Deposit.None
             });
         }
     }

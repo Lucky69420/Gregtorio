@@ -1,11 +1,12 @@
 using System.Collections.Frozen;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Gregtorio.Core;
 
 namespace Gregtorio.Persistence;
 
-public sealed class WorldFile(string path, FrozenDictionary<string, Building> catalog)
+public sealed class WorldFile(string path, FrozenDictionary<string, Building> catalog, ResourceData resources)
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -19,16 +20,35 @@ public sealed class WorldFile(string path, FrozenDictionary<string, Building> ca
 
     public Simulation Decode(string json)
     {
-        var snapshot = JsonSerializer.Deserialize<Snapshot>(json, Options)
-            ?? throw new InvalidDataException("Empty snapshot");
-        // Reject omitted fields that would otherwise silently become zero.
-        if (!JsonNodeEqual(json, snapshot)) throw new InvalidDataException("Incomplete snapshot");
-        return Simulation.Restore(snapshot, catalog);
+        if (JsonNode.Parse(json) is not JsonObject root)
+            throw new InvalidDataException("Expected a world snapshot");
+        try { return Restore(root); }
+        catch (ArgumentException ex)
+        {
+            // JsonObject materializes keys lazily and throws on duplicate properties.
+            throw new InvalidDataException("Invalid snapshot fields", ex);
+        }
     }
 
-    private static bool JsonNodeEqual(string json, Snapshot snapshot) =>
-        System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.Nodes.JsonNode.Parse(json),
-            JsonSerializer.SerializeToNode(snapshot, Options));
+    private Simulation Restore(JsonObject root)
+    {
+        // Foundation saves had neither inventory nor extraction. Preserve existing
+        // rigs and reject mixed schemas rather than discarding any resource state.
+        if (root["Version"] is JsonValue v && v.TryGetValue<int>(out int version) && version == 1)
+        {
+            if (root.ContainsKey("Inventory") || root.ContainsKey("Depletions"))
+                throw new InvalidDataException("Unexpected resource data in a v1 world");
+            root["Version"] = 2;
+            root["Inventory"] = new JsonArray();
+            root["Depletions"] = new JsonArray();
+        }
+        var snapshot = root.Deserialize<Snapshot>(Options)
+            ?? throw new InvalidDataException("Empty snapshot");
+        // Reject omitted fields that would otherwise silently become zero.
+        if (!JsonNode.DeepEquals(root, JsonSerializer.SerializeToNode(snapshot, Options)))
+            throw new InvalidDataException("Incomplete snapshot");
+        return Simulation.Restore(snapshot, catalog, resources);
+    }
 
     public Simulation Load() => Read(path);
 
