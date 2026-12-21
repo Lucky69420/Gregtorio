@@ -1,7 +1,7 @@
 # Gregtorio — Development Roadmap
 
 **Specification:** revision 0.4 consolidated  
-**Current baseline:** Foundation implemented and verified on Linux with headless Godot .NET. Desktop playtesting pending.
+**Current baseline:** Foundation implemented and verified on Linux with headless Godot .NET. Linux desktop playtest passed. Windows verification pending.
 Read [GDD.md](GDD.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md).
 
 ## 1. Delivery strategy

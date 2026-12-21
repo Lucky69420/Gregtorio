@@ -37,7 +37,7 @@ public partial class WorldView : Node2D
     public override void _UnhandledInput(InputEvent e)
     {
         if (e is InputEventMouseButton { Pressed: true } mouse)
-            Click(mouse.ButtonIndex, Cursor);
+            Click(mouse.ButtonIndex, AtPixel(GetCanvasTransform().AffineInverse() * mouse.Position));
         if (e is not InputEventKey { Pressed: true, Echo: false } key) return;
         try
         {

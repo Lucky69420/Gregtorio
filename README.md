@@ -39,6 +39,6 @@ F5 saves the last committed tick to `user://foundation.json`. F9 replaces the cu
 - Core steps once per 60 Hz physics callback, processing commands in submission order. Player coordinates use 256 units per tile. The prototype uses point collision, 32 px tiles, 32 × 32 chunks and two footprint orientations. Water and rigs block walking. Build reach is unrestricted in view.
 - Terra (planet 0) uses seed 69420. Terrain is stateless and the starter clearing has water, iron, copper, coal and wood markers. Deposits are separate from occupancy and cannot be mined yet. Only Terra is playable. Core separates occupancy by planet.
 - Content embeds `content/base/buildings.json` at build time. Version 1 accepts unique lowercase namespace:name IDs and integer Width/Height from 1 to 32 tiles. Rebuild after edits. Persistence rebuilds occupancy from ordered entity records. Game draws original procedural placeholder art and caches terrain textures per chunk.
-- Linux headless checks cover Core, content, saves and scripted scene behavior. Windows, physical controls, presentation and performance still need playtesting. Inventory, production, power and logistics are later milestones.
+- Linux headless checks cover Core, content, saves and scripted scene behavior. Linux desktop playtesting covered movement, camera follow, zoom, rotation, cross-chunk placement, overlap rejection, removal and save/load. Windows and performance remain unverified. Inventory, production, power and logistics are later milestones.
 
 License not yet selected.
