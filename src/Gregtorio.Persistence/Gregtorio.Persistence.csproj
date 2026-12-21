@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Gregtorio.Core/Gregtorio.Core.csproj" />
+  </ItemGroup>
+</Project>

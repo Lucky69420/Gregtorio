@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Gregtorio.Core/Gregtorio.Core.csproj" />
+    <ProjectReference Include="../../src/Gregtorio.Content/Gregtorio.Content.csproj" />
+    <ProjectReference Include="../../src/Gregtorio.Persistence/Gregtorio.Persistence.csproj" />
+  </ItemGroup>
+</Project>

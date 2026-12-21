@@ -1,7 +1,7 @@
 # Gregtorio — Development Roadmap
 
 **Specification:** revision 0.4 consolidated  
-**Current baseline:** design only; no implementation is claimed by this package.  
+**Current baseline:** Foundation implemented and verified on Linux with headless Godot .NET. Desktop playtesting pending.
 Read [GDD.md](GDD.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md).
 
 ## 1. Delivery strategy
@@ -30,13 +30,13 @@ Implement minimal vertical tests throughout, including persistence early; do not
 
 ### 0.0.1 — Foundation
 
-- [ ] Initialize Git and .NET solution; pin compatible Godot and SDK versions.
-- [ ] Create standalone Core, Game host and test project, plus minimal content loader.
-- [ ] Implement fixed tick and initial command API.
-- [ ] Seeded terrain, world chunks, occupancy and planet-aware coordinates.
-- [ ] Render original placeholder terrain; player movement, camera and tile preview.
-- [ ] Place/remove a test entity with collision checks and a minimal durable world snapshot.
-- [ ] Document launch, build, headless test and known limitations.
+- [x] Initialize Git and .NET solution; pin compatible Godot and SDK versions.
+- [x] Create standalone Core, Game host and test project, plus minimal content loader.
+- [x] Implement fixed tick and initial command API.
+- [x] Seeded terrain, world chunks, occupancy and planet-aware coordinates.
+- [x] Render original placeholder terrain; player movement, camera and tile preview.
+- [x] Place/remove a test entity with collision checks and a minimal durable world snapshot.
+- [x] Document launch, build, headless test and known limitations.
 
 **Exit:** game launches, player moves/zooms, terrain reproduces from seed, footprint collisions reject atomically, cross-chunk coordinates work, headless tests run independently of Godot. No real factory completeness required.
 
