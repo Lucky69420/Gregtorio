@@ -1,0 +1,17 @@
+# Godot 4
+.godot/
+/export_presets.cfg.local
+
+# .NET build outputs
+**/bin/
+**/obj/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+*.nupkg
+
+# OS files
+.DS_Store
+Thumbs.db
