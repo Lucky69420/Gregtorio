@@ -5,7 +5,7 @@ namespace Gregtorio.Core;
 public abstract record Command;
 public sealed record Move(int X, int Y) : Command;
 public sealed record Place(Tile Anchor, string Definition, bool Rotated = false) : Command;
-public sealed record Remove(Tile Target) : Command;
+public sealed record Remove(Tile Target, bool Vent = false) : Command;
 public sealed record Mine(Tile Target) : Command;
 public sealed record ReturnResource(Tile Target) : Command;
 public sealed record Craft(string Id) : Command;
@@ -16,7 +16,7 @@ public readonly record struct Player(int X, int Y)
 }
 public sealed record Snapshot(int Version, int Seed, long Tick, long NextId, Player Player,
                               Building[] Definitions, Entity[] Entities,
-                              InventoryEntry[] Inventory, Depletion[] Depletions);
+                              InventoryEntry[] Inventory, Depletion[] Depletions, int TerrainVersion, string Fingerprint, MachineState[] Machines);
 
 public sealed partial class Simulation(int seed, FrozenDictionary<string, Building> buildings, ResourceData resources)
 {
@@ -26,6 +26,8 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
     private readonly SortedDictionary<long, Entity> entities = new();
     private long nextId = 1;
 
+    public int TerrainVersion { get; private init; } = 2;
+    public Surface Baseline(Tile t) => Terrain.Sample(seed, t, TerrainVersion);
     public int Seed => seed;
     public long Tick { get; private set; }
     public Player Player { get; private set; } = new(128, 128);
@@ -34,7 +36,7 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
     public string? Blocked(Tile t) =>
         At(t) != null ? "Occupied" :
         Player.Tile == t ? "Player in footprint" :
-        Terrain.Sample(seed, t).Ground == Ground.Water ? "Water" : null;
+        Baseline(t).Ground == Ground.Water ? "Water" : null;
 
     // One ordered input batch per physics step. Null denotes a committed command.
     public string?[] Step(params Command[] commands)
@@ -45,13 +47,15 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
             results[i] = commands[i] switch
             {
                 Place p => nextId == long.MaxValue ? "ID limit" : Install(new(nextId, p), restoring: false),
-                Remove r => Dismantle(r.Target),
+                Remove r => Dismantle(r),
+                MachineCommand c => Apply(c),
                 Move m => Walk(m),
                 Mine m => Extract(m.Target),
                 ReturnResource r => Refill(r.Target),
                 Craft c => Make(c.Id),
                 _ => "Unknown command"
             };
+        AdvanceMachines();
         Tick = tick;
         return results;
     }
@@ -77,6 +81,7 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
             p.Anchor.X > int.MaxValue - ((p.Rotated ? building.Height : building.Width) - 1) ||
             p.Anchor.Y > int.MaxValue - ((p.Rotated ? building.Width : building.Height) - 1))
             return "Invalid coordinates";
+        if (!restoring && Site(p) is string problem) return problem;
         var cells = building.Cells(p.Anchor, p.Rotated).ToArray();
         foreach (var t in cells)
             if (Blocked(t) is string reason) return reason;
@@ -89,6 +94,8 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
             Spend(p.Definition, 1);
         }
         entities.Add(entity.Id, entity);
+        if (resources.Machines.ContainsKey(p.Definition))
+            machines.Add(entity.Id, new(entity.Id, null, null, false, 0, [], [], [], null));
         foreach (var t in cells)
         {
             if (!chunks.TryGetValue(t.Chunk, out var chunk)) chunks[t.Chunk] = chunk = new();
@@ -98,10 +105,20 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
         return null;
     }
 
-    private string? Dismantle(Tile target)
+    private string? Dismantle(Remove command)
     {
-        if (At(target) is not Entity entity) return "Empty tile";
+        if (At(command.Target) is not Entity entity) return "Empty tile";
         if (Used >= resources.Capacity) return "Inventory full";
+        if (Machine(entity.Id) is { } m)
+        {
+            if (!Accessible(entity.Id)) return "Out of reach";
+            if (m.Active != null || !m.Input.IsEmpty || !m.Output.IsEmpty || !m.Fuel.IsEmpty)
+                return "Drain before removal";
+            if (m.Heat > 0 && !command.Vent) return "Confirm heat vent";
+            machines.Remove(entity.Id);
+            enabled.Remove(entity.Id);
+            if (worker == entity.Id) worker = null;
+        }
         var p = entity.Placement;
         foreach (var t in buildings[p.Definition].Cells(p.Anchor, p.Rotated))
         {
@@ -115,17 +132,18 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
     }
 
     private Building[] Definitions() => buildings.Values.OrderBy(b => b.Id, StringComparer.Ordinal).ToArray();
-    public Snapshot Capture() => new(2, seed, Tick, nextId, Player, Definitions(), entities.Values.ToArray(),
+    public Snapshot Capture() => new(3, seed, Tick, nextId, Player, Definitions(), entities.Values.ToArray(),
         inventory.OrderBy(e => e.Key, StringComparer.Ordinal).Select(e => new InventoryEntry(e.Key, e.Value)).ToArray(),
-        depletions.Values.OrderBy(d => d.Tile.Planet).ThenBy(d => d.Tile.Y).ThenBy(d => d.Tile.X).ToArray());
+        depletions.Values.OrderBy(d => d.Tile.Planet).ThenBy(d => d.Tile.Y).ThenBy(d => d.Tile.X).ToArray(),
+        TerrainVersion, resources.Fingerprint, machines.Values.ToArray());
 
     public static Simulation Restore(Snapshot s, FrozenDictionary<string, Building> catalog, ResourceData resources)
     {
-        if (s is not { Version: 2, Tick: >= 0 and < long.MaxValue, Definitions: not null, Entities: not null })
+        if (s is not { Version: 3, TerrainVersion: 1 or 2, Machines: not null, Tick: >= 0 and < long.MaxValue, Definitions: not null, Entities: not null })
             throw new InvalidDataException("Invalid snapshot or version");
-        var sim = new Simulation(s.Seed, catalog, resources) { Tick = s.Tick, Player = s.Player };
-        if (!sim.Definitions().SequenceEqual(s.Definitions) ||
-            Terrain.Sample(s.Seed, s.Player.Tile).Ground == Ground.Water)
+        var sim = new Simulation(s.Seed, catalog, resources) { TerrainVersion = s.TerrainVersion, Tick = s.Tick, Player = s.Player };
+        if (s.Fingerprint != resources.Fingerprint || !sim.Definitions().SequenceEqual(s.Definitions) ||
+            sim.Baseline(s.Player.Tile).Ground == Ground.Water)
             throw new InvalidDataException("Content mismatch or invalid spawn");
         foreach (var entity in s.Entities)
             if (entity == null || entity.Id < sim.nextId || entity.Id >= s.NextId ||
@@ -134,6 +152,7 @@ public sealed partial class Simulation(int seed, FrozenDictionary<string, Buildi
         if (s.NextId < sim.nextId) throw new InvalidDataException("Invalid next ID");
         sim.nextId = s.NextId;
         sim.RestoreResources(s);
+        sim.RestoreMachines(s.Machines);
         return sim;
     }
 }

@@ -13,7 +13,49 @@ public sealed class Game
 {
     private static readonly System.Collections.Frozen.FrozenDictionary<string, Building> CatalogData = Catalog.LoadBase();
     private static readonly ResourceData Resources = Catalog.LoadResources();
-    private readonly Building rig = CatalogData["base:test_rig"];
+    private Building rig = CatalogData["base:stone_furnace"];
+
+    [JSInvokable] public Choice[] Buildings() => Industry.Buildings(Resources);
+    [JSInvokable] public void Choose(string key) => rig = CatalogData[key];
+    [JSInvokable] public long Target(int x, int y) => world.At(new(0,x,y))?.Id ?? 0;
+    [JSInvokable] public PanelData? Panel(long id) => world.Machine(id) == null ? null :
+        Industry.Panel(world, Resources, CatalogData[world.Spec(id).Id], id);
+
+    [JSInvokable]
+    public void Operate(long id, string action, string key, long amount)
+    {
+        if (world.Machine(id) == null) return;
+        switch (action)
+        {
+            case "configure": pending.Add(Industry.Select(id, key)); break;
+            case "enable": pending.Add(new Enable(id, amount == 1)); break;
+            case "cancel": pending.Add(new Cancel(id)); break;
+            case "vent": pending.Add(new Remove(world.Find(id)!.Placement.Anchor, true)); break;
+            case "transfer":
+                var parts = key.Split('/');
+                pending.Add(new Transfer(id, Enum.Parse<Port>(parts[0]), parts[1], amount, bool.Parse(parts[2])));
+                break;
+        }
+    }
+
+    [JSInvokable]
+    public object Structures(int left, int top, int width, int height)
+    {
+        var visible = new Dictionary<long,Entity>();
+        for (int y = top; y < top + height; y++)
+        for (int x = left; x < left + width; x++)
+            if (world.At(new(0,x,y)) is { } e) visible[e.Id] = e;
+        return visible.Values.Select(e =>
+        {
+            var p = e.Placement;
+            var b = CatalogData[p.Definition];
+            var running = world.Running(e.Id);
+            return new { e.Id, p.Anchor.X, p.Anchor.Y, w = p.Rotated ? b.Height : b.Width,
+                h = p.Rotated ? b.Width : b.Height, sprite = Industry.Sprite(b.Id),
+                colors = Industry.Palette(b.Id,running), running,
+                blocked = world.Machine(e.Id) is { Enabled:true } && !running };
+        }).ToArray();
+    }
     private readonly WorldFile codec = new("foundation.json", CatalogData, Resources);
     private readonly List<Command> pending = new();
     private Simulation world = new(69420, CatalogData, Resources);
@@ -34,18 +76,20 @@ public sealed class Game
     }
 
     [JSInvokable]
-    public object Advance(int ticks, int dx, int dy)
+    public object Advance(int ticks, int dx, int dy, long worker)
     {
         string? status = null;
         for (int i = 0; i < ticks; i++)
         {
+            if (worker > 0) pending.Add(new Work(worker));
             if (dx != 0 || dy != 0) pending.Add(new Move(dx, dy));
             var results = world.Step(pending.ToArray());
             for (int j = 0; j < results.Length; j++)
-                if (pending[j] is not Move)
+                if (pending[j] is not Move and not Work)
                     status = results[j] ?? (pending[j] switch
                     {
-                        Remove => "Removed · Rig returned",
+                        Remove => "Removed · Building returned",
+                        MachineCommand => "Updated",
                         Craft => "Crafted · Select Build to place",
                         Mine m => "+1 " + NameAt(m.Target),
                         ReturnResource r => "Returned · " + NameAt(r.Target),
@@ -57,13 +101,13 @@ public sealed class Game
     }
 
     private string? NameAt(Tile t) =>
-        Resources.Sources.TryGetValue(Terrain.Sample(world.Seed, t).Deposit, out var source)
+        Resources.Sources.TryGetValue(world.Baseline(t).Deposit, out var source)
             ? Resources.Items[source.Id].Name : null;
 
     [JSInvokable]
     public object Inventory() => new
     {
-        Resources.Capacity, world.Used,
+        Resources.Capacity, world.Used, available = world.Count(rig.Id),
         craftError = world.CanCraft(rig.Id),
         items = Resources.Items.Values.OrderBy(r => r.Id, StringComparer.Ordinal).Select(r => new
         {
@@ -81,7 +125,7 @@ public sealed class Game
 
     [JSInvokable]
     public object Preview(int x, int y, bool rotated) =>
-        rig.Cells(new(0, x, y), rotated).Select(t => new { t.X, t.Y, reason = world.Blocked(t) }).ToArray();
+        rig.Cells(new(0, x, y), rotated).Select(t => new { t.X, t.Y, reason = world.Blocked(t) ?? world.Site(new Place(new(0,x,y), rig.Id, rotated)) }).ToArray();
 
     // Packed visible tiles only. Low bits hold ground, then deposit and occupancy.
     [JSInvokable]
@@ -94,7 +138,7 @@ public sealed class Game
             var s = world.SurfaceAt(t);
             var entity = world.At(t);
             data[i] = (byte)((int)s.Ground | (int)s.Deposit << 2 |
-                (s.Deposit == Deposit.None && Terrain.Sample(world.Seed, t).Deposit != Deposit.None ? 32 : 0) |
+                (s.Deposit == Deposit.None && world.Baseline(t).Deposit != Deposit.None ? 32 : 0) |
                 (entity == null ? 0 : entity.Placement.Anchor == t ? 128 : 64));
         }
         return data;

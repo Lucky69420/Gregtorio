@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <base href="./">
-<title>Gregtorio · Resources</title>
+<title>Gregtorio · Primitive Industry</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="game.css?v=2">
+<link rel="stylesheet" href="game.css?v=3">
 </head>
 <body inert>
 <canvas id="map" aria-label="Terra construction map"></canvas>
@@ -28,11 +28,18 @@
   </section>
   <section>
     <h2>Hand crafting</h2>
-    <h3><canvas width="32" height="32" id="rig"></canvas>Test rig</h3>
+    <select id="building" aria-label="Building"></select>
     <div id="recipe"></div>
-    <button id="craft">Craft rig <kbd>C</kbd></button>
+    <button id="craft">Craft <kbd>C</kbd></button>
   </section>
 </aside>
+<aside id="machine" hidden>
+<section><button id="close">Close</button><h2 id="title"></h2><p id="state"></p>
+<select id="process" aria-label="Recipe"></select><p id="details"></p>
+<progress id="progress" aria-label="Progress"></progress><span id="ticks"></span>
+<div><button id="enable"></button><button id="work">Hold to work</button><button id="cancel">Cancel batch</button></div>
+<p id="buffers"></p><span>Click one · Shift-click max</span><div id="moves"></div>
+<button id="vent">Vent heat and remove…</button></section></aside>
 <div id="loading">Loading Terra…</div>
 <output id="result" aria-live="polite">Click a deposit to gather materials</output>
 <div id="target" hidden></div>
@@ -40,10 +47,10 @@
   <button id="mine" aria-pressed="true">Mine <kbd>M</kbd></button>
   <button id="build" aria-pressed="false">Build <kbd>B</kbd></button>
   <button id="rotate">Rotate <kbd>R</kbd></button>
-  <span>WASD move &nbsp; · &nbsp; Wheel zoom &nbsp; · &nbsp; Right click remove</span>
+  <button id="inspect">Inspect <kbd>E</kbd></button><span>WASD move &nbsp; · &nbsp; Wheel zoom &nbsp; · &nbsp; Right click remove</span>
 </footer>
-<script src="art.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="art.js?v=3"></script>
+<script src="game.js?v=3"></script>
 <script src="_framework/blazor.webassembly.js" autostart="false"></script>
 <script>Blazor.start().catch(()=>document.querySelector('#loading').textContent='Unable to start. Check WebAssembly access and reload.')</script>
 </body></html>

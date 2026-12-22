@@ -42,6 +42,18 @@ public sealed class WorldFile(string path, FrozenDictionary<string, Building> ca
             root["Inventory"] = new JsonArray();
             root["Depletions"] = new JsonArray();
         }
+        if (root["Version"] is JsonValue legacy && legacy.TryGetValue<int>(out int schema) && schema == 2)
+        {
+            Building[] old = [new("base:test_rig", 2, 3)];
+            if (!JsonNode.DeepEquals(root["Definitions"], JsonSerializer.SerializeToNode(old, Options)) ||
+                root.ContainsKey("Machines") || root.ContainsKey("TerrainVersion") || root.ContainsKey("Fingerprint"))
+                throw new InvalidDataException("Invalid legacy definitions");
+            root["Definitions"] = JsonSerializer.SerializeToNode(catalog.Values.OrderBy(b => b.Id, StringComparer.Ordinal), Options);
+            root["Machines"] = new JsonArray();
+            root["TerrainVersion"] = 1;
+            root["Fingerprint"] = resources.Fingerprint;
+            root["Version"] = 3;
+        }
         var snapshot = root.Deserialize<Snapshot>(Options)
             ?? throw new InvalidDataException("Empty snapshot");
         // Reject omitted fields that would otherwise silently become zero.

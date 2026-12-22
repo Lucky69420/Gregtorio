@@ -18,4 +18,5 @@
     <ProjectReference Include="..\Gregtorio.Content\Gregtorio.Content.csproj" />
   </ItemGroup>
 
+  <ItemGroup><Compile Include="../Shared/Industry.cs" Link="Industry.cs" /></ItemGroup>
 </Project>

@@ -148,7 +148,7 @@ Check(full.Step(Enumerable.Repeat<Command>(gather[0], (int)resource.Amount).ToAr
 var snapshot = sim.Capture();
 void BadSnapshot(Snapshot invalid, string name) =>
     Reject<InvalidDataException>(() => Simulation.Restore(invalid, catalog, resources), name);
-BadSnapshot(snapshot with { Version = 3 }, "unsupported version");
+BadSnapshot(snapshot with { Version = 4 }, "unsupported version");
 BadSnapshot(snapshot with { Definitions = [] }, "content mismatch");
 BadSnapshot(snapshot with { Entities = [new(1, place), new(2, place)], NextId = 3 }, "corrupt overlap");
 BadSnapshot(snapshot with { Inventory = [new("base:unknown", 1)] }, "missing saved item");
@@ -180,12 +180,21 @@ try
           "browser v1 migration allows reclaiming and rebuilding an existing rig");
     Reject<InvalidDataException>(() => file.Decode(legacy.Replace("\"Version\":1", "\"Version\":1,\"Version\":1")),
                                  "reject ambiguous v1 save");
+    var v2 = JsonNode.Parse(legacy)!;
+    v2["Version"] = 2;
+    v2["Inventory"] = JsonNode.Parse("""[{"Id":"base:wood","Amount":2}]""");
+    v2["Depletions"] = JsonNode.Parse("""[{"Tile":{"Planet":0,"X":0,"Y":6},"Id":"base:wood","Remaining":2}]""");
+    var old = file.Decode(v2.ToJsonString());
+    Check(old.TerrainVersion == 1 && old.Remaining(new(0,-8,-5)) == 0 && old.Count("base:wood") == 2 &&
+          old.Remaining(new(0,0,6)) == 2 && old.At(anchor) != null, "schema 2 preserves terrain, depletion, rig and inventory");
+    v2["Definitions"]![0]!["Width"] = 3;
+    Reject<InvalidDataException>(() => file.Decode(v2.ToJsonString()), "reject unknown legacy footprint");
     var mixed = JsonNode.Parse(legacy)!;
     mixed["Inventory"] = new JsonArray();
     Reject<InvalidDataException>(() => file.Decode(mixed.ToJsonString()), "reject mixed v1 and v2 state");
     File.WriteAllText(path, legacy);
     var migrated = file.Load();
-    Check(migrated.Capture().Version == 2 && migrated.At(anchor)?.Id == 1 && migrated.Tick == 50 &&
+    Check(migrated.Capture().Version == 3 && migrated.At(anchor)?.Id == 1 && migrated.Tick == 50 &&
           migrated.Used == 0 && migrated.Remaining(stone.Target) == 4, "v1 migration retains rigs and initializes resources");
     file.Save(migrated);
     Check(File.ReadAllText(path + ".bak") == legacy && file.Load().At(anchor)?.Id == 1, "retain original v1 backup");
@@ -205,4 +214,11 @@ try
     Check(File.ReadAllText(path) == "{", "original preserved");
 }
 finally { dir.Delete(true); }
+BadData(d => d["Processes"]![0]!["DurationTicks"] = 0, "zero duration");
+BadData(d => d["Processes"]![0]!["Outputs"]![0]!["Amount"] = 17, "batch exceeds buffer");
+BadData(d => d["Processes"]![0]!["Provider"] = "Manual", "wrong work provider");
+BadData(d => d["Fuels"]![0]!["Amount"] = -1, "invalid fuel");
+BadData(d => d["Machines"]![0]!["Input"] = -1, "negative capacity");
+BadData(d => d["Processes"]![1]!["Id"] = "base:smelt_raw_iron", "duplicate process");
+IndustryTests.Run(Check);
 Console.WriteLine($"{passed} checks passed");

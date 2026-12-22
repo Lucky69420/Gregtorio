@@ -15,7 +15,13 @@
     { "Id": "base:coal", "Name": "Coal", "Material": "base:carbon" },
     { "Id": "base:wood", "Name": "Wood", "Material": "base:timber" },
     { "Id": "base:stone", "Name": "Stone", "Material": "base:rock" },
-    { "Id": "base:test_rig", "Name": "Test rig", "Material": "base:iron" }
+    { "Id": "base:test_rig", "Name": "Test rig", "Material": "base:iron" },
+    { "Id": "base:stone_furnace", "Material": "base:rock", "Name": "Stone furnace" },
+    { "Id": "base:workbench", "Material": "base:timber", "Name": "Workbench" },
+    { "Id": "base:manual_crusher", "Material": "base:iron", "Name": "Manual crusher" },
+    { "Id": "base:storage_crate", "Material": "base:timber", "Name": "Storage crate" },
+    { "Id": "base:charcoal_kiln", "Material": "base:rock", "Name": "Charcoal kiln" },
+    { "Id": "base:mechanical_miner", "Material": "base:iron", "Name": "Mechanical miner" }
   ],
   "Sources": [
     { "Deposit": "Iron", "Id": "base:iron_ore", "Amount": 4 },
@@ -31,7 +37,376 @@
         { "Id": "base:stone", "Amount": 2 },
         { "Id": "base:iron_ore", "Amount": 2 },
         { "Id": "base:wood", "Amount": 1 }
+      ],
+      "Id": "base:craft_test_rig"
+    },
+    {
+      "Id": "base:craft_stone_furnace",
+      "Output": "base:stone_furnace",
+      "Inputs": [
+        { "Id": "base:stone", "Amount": 8 }
       ]
+    },
+    {
+      "Id": "base:craft_workbench",
+      "Output": "base:workbench",
+      "Inputs": [
+        { "Id": "base:wood", "Amount": 4 },
+        { "Id": "base:stone", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:craft_storage_crate",
+      "Output": "base:storage_crate",
+      "Inputs": [
+        { "Id": "base:wood", "Amount": 4 }
+      ]
+    },
+    {
+      "Id": "base:craft_manual_crusher",
+      "Output": "base:manual_crusher",
+      "Inputs": [
+        { "Id": "base:iron_plate", "Amount": 4 },
+        { "Id": "base:iron_rod", "Amount": 2 },
+        { "Id": "base:iron_gear", "Amount": 1 },
+        { "Id": "base:stone", "Amount": 4 }
+      ]
+    },
+    {
+      "Id": "base:craft_charcoal_kiln",
+      "Output": "base:charcoal_kiln",
+      "Inputs": [
+        { "Id": "base:stone", "Amount": 6 },
+        { "Id": "base:iron_plate", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:craft_mechanical_miner",
+      "Output": "base:mechanical_miner",
+      "Inputs": [
+        { "Id": "base:iron_plate", "Amount": 6 },
+        { "Id": "base:iron_gear", "Amount": 2 },
+        { "Id": "base:iron_rod", "Amount": 2 },
+        { "Id": "base:copper_plate", "Amount": 2 },
+        { "Id": "base:wood", "Amount": 4 }
+      ]
+    }
+  ],
+  "Forms": {
+    "base:iron": [
+      "crushed_iron_ore",
+      "iron_ingot",
+      "iron_plate",
+      "iron_rod",
+      "iron_gear",
+      "iron_bolt"
+    ],
+    "base:copper": [
+      "crushed_copper_ore",
+      "copper_ingot",
+      "copper_plate",
+      "copper_rod",
+      "copper_wire"
+    ],
+    "base:carbon": [
+      "charcoal"
+    ],
+    "base:timber": [
+      "plank",
+      "stick"
+    ]
+  },
+  "Machines": [
+    {
+      "Id": "base:stone_furnace",
+      "Family": "stone_furnace",
+      "Provider": "FuelHeat",
+      "Input": 16,
+      "Output": 16,
+      "Fuel": 8,
+      "Ports": [
+        "Input",
+        "Output",
+        "Fuel"
+      ],
+      "Filters": []
+    },
+    {
+      "Id": "base:workbench",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "Input": 16,
+      "Output": 16,
+      "Fuel": 0,
+      "Ports": [
+        "Input",
+        "Output"
+      ],
+      "Filters": []
+    },
+    {
+      "Id": "base:manual_crusher",
+      "Family": "manual_crusher",
+      "Provider": "Manual",
+      "Input": 16,
+      "Output": 16,
+      "Fuel": 0,
+      "Ports": [
+        "Input",
+        "Output"
+      ],
+      "Filters": []
+    },
+    {
+      "Id": "base:storage_crate",
+      "Family": "storage_crate",
+      "Provider": "Storage",
+      "Input": 128,
+      "Output": 0,
+      "Fuel": 0,
+      "Ports": [
+        "Input"
+      ],
+      "Filters": []
+    },
+    {
+      "Id": "base:charcoal_kiln",
+      "Family": "charcoal_kiln",
+      "Provider": "FuelHeat",
+      "Input": 16,
+      "Output": 16,
+      "Fuel": 8,
+      "Ports": [
+        "Input",
+        "Output",
+        "Fuel"
+      ],
+      "Filters": []
+    },
+    {
+      "Id": "base:mechanical_miner",
+      "Family": "mechanical_miner",
+      "Provider": "FuelHeat",
+      "Input": 0,
+      "Output": 16,
+      "Fuel": 8,
+      "Ports": [
+        "Output",
+        "Fuel"
+      ],
+      "Filters": [
+        "base:iron_ore",
+        "base:copper_ore",
+        "base:coal",
+        "base:stone"
+      ]
+    }
+  ],
+  "Fuels": [
+    { "Id": "base:coal", "Amount": 1200 },
+    { "Id": "base:charcoal", "Amount": 900 }
+  ],
+  "Processes": [
+    {
+      "Id": "base:smelt_raw_iron",
+      "Family": "stone_furnace",
+      "Provider": "FuelHeat",
+      "DurationTicks": 240,
+      "Inputs": [
+        { "Id": "base:iron_ore", "Amount": 2 }
+      ],
+      "Outputs": [
+        { "Id": "base:iron_ingot", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:smelt_raw_copper",
+      "Family": "stone_furnace",
+      "Provider": "FuelHeat",
+      "DurationTicks": 240,
+      "Inputs": [
+        { "Id": "base:copper_ore", "Amount": 2 }
+      ],
+      "Outputs": [
+        { "Id": "base:copper_ingot", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:crush_iron",
+      "Family": "manual_crusher",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:iron_ore", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:crushed_iron_ore", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:crush_copper",
+      "Family": "manual_crusher",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:copper_ore", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:crushed_copper_ore", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:smelt_crushed_iron",
+      "Family": "stone_furnace",
+      "Provider": "FuelHeat",
+      "DurationTicks": 240,
+      "Inputs": [
+        { "Id": "base:crushed_iron_ore", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:iron_ingot", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:smelt_crushed_copper",
+      "Family": "stone_furnace",
+      "Provider": "FuelHeat",
+      "DurationTicks": 240,
+      "Inputs": [
+        { "Id": "base:crushed_copper_ore", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:copper_ingot", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:form_iron_plate",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:iron_ingot", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:iron_plate", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:form_iron_rod",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:iron_ingot", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:iron_rod", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:form_iron_gear",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:iron_plate", "Amount": 2 },
+        { "Id": "base:iron_rod", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:iron_gear", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:form_iron_bolt",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:iron_rod", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:iron_bolt", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:form_copper_plate",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:copper_ingot", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:copper_plate", "Amount": 1 }
+      ]
+    },
+    {
+      "Id": "base:form_copper_rod",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:copper_ingot", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:copper_rod", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:draw_copper_wire",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:copper_rod", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:copper_wire", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:saw_planks",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:wood", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:plank", "Amount": 4 }
+      ]
+    },
+    {
+      "Id": "base:cut_sticks",
+      "Family": "workbench",
+      "Provider": "Manual",
+      "DurationTicks": 120,
+      "Inputs": [
+        { "Id": "base:plank", "Amount": 1 }
+      ],
+      "Outputs": [
+        { "Id": "base:stick", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:make_charcoal",
+      "Family": "charcoal_kiln",
+      "Provider": "FuelHeat",
+      "DurationTicks": 360,
+      "Inputs": [
+        { "Id": "base:wood", "Amount": 2 }
+      ],
+      "Outputs": [
+        { "Id": "base:charcoal", "Amount": 2 }
+      ]
+    },
+    {
+      "Id": "base:extract_selected_solid",
+      "Family": "mechanical_miner",
+      "Provider": "FuelHeat",
+      "DurationTicks": 180,
+      "Inputs": [],
+      "Outputs": []
     }
   ]
 }

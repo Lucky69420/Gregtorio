@@ -16,12 +16,12 @@ public sealed partial class Simulation
     public long Remaining(Tile tile)
     {
         if (depletions.TryGetValue(tile, out var record)) return record.Remaining;
-        return resources.Sources.GetValueOrDefault(Terrain.Sample(seed, tile).Deposit)?.Amount ?? 0;
+        return resources.Sources.GetValueOrDefault(Baseline(tile).Deposit)?.Amount ?? 0;
     }
 
     public Surface SurfaceAt(Tile tile)
     {
-        var surface = Terrain.Sample(seed, tile);
+        var surface = Baseline(tile);
         return surface.Deposit != Deposit.None && depletions.GetValueOrDefault(tile)?.Remaining == 0
             ? new(surface.Ground) : surface;
     }
@@ -32,7 +32,7 @@ public sealed partial class Simulation
         if (tile.Planet != here.Planet || Math.Abs((long)tile.X - here.X) > MiningReach ||
             Math.Abs((long)tile.Y - here.Y) > MiningReach) return "Out of reach";
         if (At(tile) != null) return "Occupied";
-        var surface = Terrain.Sample(seed, tile);
+        var surface = Baseline(tile);
         if (surface.Ground == Ground.Water) return $"{resources.Water.Name} · Liquid source";
         if (surface.Deposit == Deposit.None) return "No deposit";
         return null;
@@ -48,7 +48,7 @@ public sealed partial class Simulation
     private string? Extract(Tile tile)
     {
         if (CanMine(tile) is string reason) return reason;
-        var source = resources.Sources[Terrain.Sample(seed, tile).Deposit];
+        var source = resources.Sources[Baseline(tile).Deposit];
         depletions[tile] = new(tile, source.Id, checked(Remaining(tile) - 1));
         Credit(source.Id, 1);
         return null;
@@ -66,7 +66,7 @@ public sealed partial class Simulation
         if (CanReturn(tile) is string reason) return reason;
         var reserve = depletions[tile];
         long remaining = checked(reserve.Remaining + 1);
-        var source = resources.Sources[Terrain.Sample(seed, tile).Deposit];
+        var source = resources.Sources[Baseline(tile).Deposit];
         Spend(reserve.Id, 1);
         if (remaining == source.Amount) depletions.Remove(tile);
         else depletions[tile] = reserve with { Remaining = remaining };
@@ -119,7 +119,7 @@ public sealed partial class Simulation
         foreach (var d in s.Depletions)
         {
             if (d == null || d.Tile.Planet != Player.Tile.Planet ||
-                !resources.Sources.TryGetValue(Terrain.Sample(seed, d.Tile).Deposit, out var source) ||
+                !resources.Sources.TryGetValue(Baseline(d.Tile).Deposit, out var source) ||
                 d.Id != source.Id || d.Remaining < 0 || d.Remaining >= source.Amount ||
                 !depletions.TryAdd(d.Tile, d))
                 throw new InvalidDataException("Invalid deposit reserve");

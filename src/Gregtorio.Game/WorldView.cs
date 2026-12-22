@@ -14,11 +14,28 @@ public partial class WorldView : Node2D
     static readonly ResourceData Resources = Catalog.LoadResources();
     static readonly Dictionary<Deposit, Color> Minerals = Resources.Sources.ToDictionary(
         pair => pair.Key, pair => new Color(Resources.Materials[Resources.Items[pair.Value.Id].Material].Color));
-    readonly Building rig = Buildings["base:test_rig"];
+    Building rig = Buildings["base:stone_furnace"];
+    long selected;
+    bool inspecting;
+    public override void _Notification(int what)
+    {
+        if (what == NotificationApplicationFocusOut || what == NotificationWMWindowFocusOut)
+            hud.Release();
+    }
+
+    void Inspect(long id)
+    {
+        if (selected != id) hud.Release();
+        selected = id;
+        var entity = sim.Find(id);
+        var panel = entity == null ? null : Industry.Panel(sim, Resources, Buildings[entity.Placement.Definition], id);
+        hud.ShowMachine(id, entity?.Placement.Anchor ?? default, panel, sim.Used, Resources.Capacity);
+        if (panel == null) selected = 0;
+    }
     Simulation sim = new(69420, Buildings, Resources);
     WorldFile file = null!;
     bool rotated, smoke, building;
-    string message = "Mine deposits to craft your first rig.";
+    string message = "Mine 8 stone to craft a furnace.";
     Tile Cursor => AtPixel(GetGlobalMousePosition());
     static Tile AtPixel(Vector2 p) => new(0, Mathf.FloorToInt(p.X / Size), Mathf.FloorToInt(p.Y / Size));
     static Vector2 Pixel(Tile tile) => new(tile.X * Size, tile.Y * Size);
@@ -29,7 +46,11 @@ public partial class WorldView : Node2D
         AddChild(camera);
         camera.Position = Center;
         AddChild(hud);
-        hud.Setup(Resources, rig.Id, Activate);
+        hud.Setup(Resources, rig.Id, Activate, key =>
+        {
+            rig = Buildings[key];
+            hud.Refresh(sim, Resources, rig.Id, building);
+        }, pending.Add);
         hud.Refresh(sim, Resources, rig.Id, building);
         file = new(ProjectSettings.GlobalizePath("user://foundation.json"), Buildings, Resources);
         smoke = OS.GetCmdlineUserArgs().Contains("--smoke");
@@ -46,8 +67,15 @@ public partial class WorldView : Node2D
     {
         try
         {
+            if (key is Key.M or Key.B or Key.E or Key.R or Key.Escape or Key.F9)
+            {
+                Inspect(0);
+                inspecting = key == Key.E;
+            }
             switch (key)
             {
+                case Key.E: building = false; message = "Click a machine to inspect. Esc closes."; break;
+                case Key.Escape:
                 case Key.M: building = false; break;
                 case Key.B: building = true; break;
                 case Key.C: pending.Add(new Craft(rig.Id)); break;
@@ -82,11 +110,22 @@ public partial class WorldView : Node2D
     {
         switch (button)
         {
+            case MouseButton.Left when inspecting:
+                Inspect(sim.At(tile)?.Id ?? 0);
+                message = selected == 0 ? "Choose a machine or crate" : "Esc closes inspection";
+                break;
             case MouseButton.Left:
                 pending.Add(building ? new Place(tile, rig.Id, rotated)
                     : returning ? new ReturnResource(tile) : new Mine(tile));
                 break;
-            case MouseButton.Right: pending.Add(new Remove(tile)); break;
+            case MouseButton.Right:
+                if (sim.At(tile) is { } e && sim.Machine(e.Id)?.Heat > 0)
+                {
+                    Inspect(e.Id);
+                    message = "Drain buffers, then confirm heat vent.";
+                }
+                else pending.Add(new Remove(tile));
+                break;
             case MouseButton.WheelUp:
             case MouseButton.WheelDown:
                 float step = button == MouseButton.WheelUp ? .25f : -.25f;
@@ -103,6 +142,7 @@ public partial class WorldView : Node2D
         var probe = new Tile(0, -3, -3);
         if (smoke && sim.Tick == 0)
         {
+            rig = Buildings["base:test_rig"];
             x = 1;
             Click(MouseButton.WheelUp, probe);
             Click(MouseButton.Left, new(0, -5, -3));
@@ -116,15 +156,45 @@ public partial class WorldView : Node2D
             Activate(Key.B);
             Click(MouseButton.Left, probe);
         }
+        if (smoke && sim.Tick == 1)
+        {
+            rig = Buildings["base:workbench"];
+            Activate(Key.M);
+            for (int i = 0; i < 4; i++) Click(MouseButton.Left, new(0,0,4));
+            Click(MouseButton.Left, new(0,1,4));
+            Click(MouseButton.Left, new(0,3,3));
+            Click(MouseButton.Left, new(0,3,3));
+            Activate(Key.C);
+            Activate(Key.B);
+            Click(MouseButton.Left, new(0,1,1));
+        }
+        if (smoke && sim.Tick == 2)
+        {
+            Activate(Key.E);
+            Click(MouseButton.Left, new(0,1,1));
+            pending.Add(new Configure(selected, "base:saw_planks"));
+            pending.Add(new Transfer(selected, Port.Input, "base:wood", 1, false));
+        }
+        if (smoke && sim.Tick == 122)
+            pending.Add(new Transfer(selected, Port.Output, "base:plank", 4, true));
+        if (selected != 0 && (hud.Working || smoke && sim.Tick is >= 2 and < 122))
+            pending.Add(new Work(selected));
         if (x != 0 || y != 0) pending.Add(new Move(x, y));
         var results = sim.Step(pending.ToArray());
         for (int i = 0; i < results.Length; i++)
         {
-            if (pending[i] is Move) continue;
+            if (pending[i] is Move or Work) continue;
+            if (pending[i] is Remove removal && results[i] == null)
+            {
+                // A miner can exhaust tiles while its footprint hides the ground.
+                for (int dy = -2; dy <= 2; dy++)
+                    for (int dx = -2; dx <= 2; dx++)
+                        textures.Remove(new Tile(0, removal.Target.X + dx, removal.Target.Y + dy).Chunk);
+            }
             if (results[i] is string reason) message = reason;
             else if (pending[i] is Mine mine)
             {
-                var deposit = Terrain.Sample(sim.Seed, mine.Target).Deposit;
+                var deposit = sim.Baseline(mine.Target).Deposit;
                 var source = Resources.Sources[deposit];
                 message = $"+1 {Resources.Items[source.Id].Name}";
                 if (sim.Remaining(mine.Target) == 0)
@@ -135,29 +205,30 @@ public partial class WorldView : Node2D
             }
             else if (pending[i] is ReturnResource returned)
             {
-                var deposit = Terrain.Sample(sim.Seed, returned.Target).Deposit;
+                var deposit = sim.Baseline(returned.Target).Deposit;
                 message = $"Returned 1 {Resources.Items[Resources.Sources[deposit].Id].Name} to deposit";
                 textures.Remove(returned.Target.Chunk);
             }
             else message = pending[i] switch
             {
-                Craft => "Rig crafted   •   B to build",
-                Place => "Rig placed",
-                Remove => "Rig returned to pack",
+                Craft => "Building crafted   •   B to build",
+                Place => "Building placed",
+                Remove => "Building returned to pack",
                 _ => "Done"
             };
             hud.Refresh(sim, Resources, rig.Id, building);
         }
+        if (selected > 0 && (pending.Any(c => c is not Work and not Move) || sim.Tick % 6 == 0)) Inspect(selected);
         pending.Clear();
         camera.Position = Center;
         QueueRedraw();
 
-        if (smoke && sim.Tick >= 4 && (textures.Count > 0 || sim.Tick >= 60))
+        if (smoke && sim.Tick >= 124 && (textures.Count > 0 || sim.Tick >= 60))
         {
-            bool ok = sim.Used == 0 && sim.Remaining(new(0, 0, 6)) == 3 && sim.Player.X == 148 && camera.Position == new Vector2(18.5f, 16)
+            bool ok = sim.Count("base:plank") == 4 && sim.Used == 4 && sim.Remaining(new(0, 0, 6)) == 3 && sim.Player.X == 148 && camera.Position == new Vector2(18.5f, 16)
                       && camera.Zoom.X == 1.25f && sim.At(probe) != null && textures.Count > 0
                       && AtPixel(new(-1, -33)) == new Tile(0, -1, -2) && Engine.PhysicsTicksPerSecond == Simulation.Frequency;
-            GD.Print(ok ? "Resources smoke PASS" : "Resources smoke FAIL");
+            GD.Print(ok ? "Industry smoke PASS" : "Industry smoke FAIL");
             GetTree().Quit(ok ? 0 : 1);
         }
     }
@@ -176,11 +247,11 @@ public partial class WorldView : Node2D
                 DrawTextureRect(texture, new Rect2(new Vector2(x, y) * 1024, Vector2.One * 1024), false);
             }
 
-        for (int y = lo.Y; y <= hi.Y; y++)
-            for (int x = lo.X; x <= hi.X; x++)
+        for (int y = lo.Y - 2; y <= hi.Y; y++)
+            for (int x = lo.X - 2; x <= hi.X; x++)
             {
                 var tile = new Tile(0, x, y);
-                if (sim.At(tile) is Entity entity) DrawPanel(Pixel(tile), entity.Placement.Anchor == tile);
+                if (sim.At(tile) is Entity entity && entity.Placement.Anchor == tile) DrawMachine(entity);
             }
 
         Vector2 p = Center.Round();
@@ -195,7 +266,7 @@ public partial class WorldView : Node2D
         var cursor = Cursor;
         if (!building)
         {
-            var surface = Terrain.Sample(sim.Seed, cursor);
+            var surface = sim.Baseline(cursor);
             bool returning = Input.IsKeyPressed(Key.Shift);
             string? problem = returning ? sim.CanReturn(cursor) : sim.CanMine(cursor);
             string info = surface.Ground.ToString();
@@ -205,7 +276,7 @@ public partial class WorldView : Node2D
                 if (problem != null) info += $"    •    {problem}";
                 else if (returning) info += "    •    Return one";
             }
-            if (sim.At(cursor) != null) info = "Rig    •    Right click to recover";
+            if (sim.At(cursor) != null) info = "Building    •    E then click to inspect";
             var target = new Rect2(Pixel(cursor), Vector2.One * Size);
             if (problem == null) DrawRect(target, new Color("79ffca42"));
             DrawRect(target, Colors.White, false, 2);
@@ -213,7 +284,7 @@ public partial class WorldView : Node2D
             return;
         }
 
-        string? unavailable = sim.Count(rig.Id) == 0 ? "Craft a rig first" : null;
+        string? unavailable = sim.Site(new(cursor, rig.Id, rotated)) ?? (sim.Count(rig.Id) == 0 ? "Craft first" : null);
         string? reason = unavailable;
         foreach (var cell in rig.Cells(cursor, rotated))
         {
@@ -234,13 +305,23 @@ public partial class WorldView : Node2D
     void Box(Vector2 p, int x, int y, int w, int h, string color) =>
         DrawRect(new Rect2(p + new Vector2(x, y), new Vector2(w, h)), new Color(color));
 
-    void DrawPanel(Vector2 p, bool anchor)
+    void DrawMachine(Entity entity)
     {
-        Box(p, 0, 0, 32, 32, "192531");
-        Box(p, 2, 2, 28, 26, "516877");
-        Box(p, 2, 2, 28, 2, "98abb2");
-        Box(p, 6, 7, 20, 16, "253847");
-        for (int i = 0; i < 4; i++) Box(p, 8, 9 + i * 4, 16, 2, anchor ? "ffc056" : "748d95");
+        var p = entity.Placement;
+        var b = Buildings[p.Definition];
+        int w = p.Rotated ? b.Height : b.Width, h = p.Rotated ? b.Width : b.Height;
+        var pos = Pixel(p.Anchor);
+        var active = sim.Running(entity.Id);
+        var colors = Industry.Palette(b.Id, active);
+        var sprite = Industry.Sprite(b.Id);
+        Box(pos, 0, 0, w * Size, h * Size, "#263844");
+        for (int y = 0; y < 8; y++)
+            for (int x = 0; x < 8; x++)
+                if (sprite[y][x] != '.') Box(pos, x*w*4, y*h*4, w*4, h*4, colors[sprite[y][x]-'0']);
+        if (entity.Id == selected)
+            DrawRect(new Rect2(pos, new Vector2(w,h)*Size), Colors.Gold, false, 2);
+        if (active || sim.Machine(entity.Id) is { Enabled:true })
+            DrawString(ThemeDB.FallbackFont, pos + new Vector2(2,15), active ? "▶" : "!", modulate: Colors.Gold);
     }
 
     ImageTexture Paint(Chunk chunk)
@@ -251,7 +332,7 @@ public partial class WorldView : Node2D
             for (int x = 0; x < 32; x++)
             {
                 var tile = new Tile(chunk.Planet, chunk.X * 32 + x, chunk.Y * 32 + y);
-                var s = Terrain.Sample(sim.Seed, tile);
+                var s = sim.Baseline(tile);
                 int pattern = (tile.X * 73 ^ tile.Y * 131) & 31;
                 var c = land[(int)s.Ground].Lightened(pattern * .0015f);
                 int u = x * 8, v = y * 8;

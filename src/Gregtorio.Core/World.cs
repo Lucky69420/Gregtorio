@@ -29,9 +29,16 @@ public static class Terrain
         }
     }
 
-    public static Surface Sample(int seed, Tile t)
+    public static Surface Sample(int seed, Tile t, int version = 2)
     {
         if (t.Planet == 0 && t.X is >= -8 and <= 8 && t.Y is >= -8 and <= 8)
+        {
+            if (version == 2)
+            {
+                if (t.X is -8 or -7 && t.Y is >= -5 and <= -2) return new(Ground.Rock, Deposit.Iron);
+                if (t.X is 3 or 4 && t.Y is 5 or 6) return new(Ground.Grass, Deposit.Stone);
+                if (t.X is 0 or 1 && t.Y is 4 or 5) return new(Ground.Grass, Deposit.Wood);
+            }
             return (t.X, t.Y) switch
             {
                 (6 or 7, 3 or 4) => new(Ground.Water),
@@ -42,6 +49,7 @@ public static class Terrain
                 (3 or 4, 3 or 4) => new(Ground.Grass, Deposit.Stone),
                 _ => new(Ground.Grass)
             };
+        }
 
         unchecked
         {

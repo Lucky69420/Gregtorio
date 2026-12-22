@@ -5,4 +5,5 @@
     <ProjectReference Include="../../src/Gregtorio.Content/Gregtorio.Content.csproj" />
     <ProjectReference Include="../../src/Gregtorio.Persistence/Gregtorio.Persistence.csproj" />
   </ItemGroup>
+  <ItemGroup><Compile Include="../Shared/Industry.cs" Link="Industry.cs" /></ItemGroup>
 </Project>

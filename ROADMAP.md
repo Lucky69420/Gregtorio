@@ -1,7 +1,7 @@
 # Gregtorio — Development Roadmap
 
 **Specification:** revision 0.4 consolidated  
-**Current baseline:** Resources implemented. Tested in Chromium and headless Godot .NET on Linux. Windows verification pending.
+**Current baseline:** Primitive Industry automated bootstrap verified. Manual playtest and balance review pending. Windows verification pending.
 Read [GDD.md](GDD.md), [ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md).
 
 ## 1. Delivery strategy
@@ -57,10 +57,13 @@ Implement minimal vertical tests throughout, including persistence early; do not
 
 ### 0.0.3 — Machines
 
-- [ ] Generic recipe processor, local buffers, fuel/energy abstractions and progress.
-- [ ] Primitive furnace, powered crusher and simple assembler definitions.
-- [ ] Manual buffer feed/removal and original functional sprites.
-- [ ] Handle blocked outputs, cancellation and mid-batch saves.
+- [x] Generic recipe processor, local buffers, fuel/energy abstractions and progress.
+- [x] Stone furnace, manual crusher, workbench, crate, kiln and fuel miner per [Primitive Industry](PRIMITIVE_INDUSTRY.md).
+- [x] Manual buffer feed/removal and original functional sprites.
+- [x] Handle blocked outputs, cancellation and mid-batch saves.
+
+- [x] Deterministic fresh-world bootstrap and resource ledger.
+- [ ] Designer playtest and pacing review.
 
 **Exit:** inputs yield correct outputs once; missing ingredients, blocked outputs and stop/resume behave safely. Manual feed works before logistics. Energy implementation may initially be a test-controlled provider until 0.0.4.
 
