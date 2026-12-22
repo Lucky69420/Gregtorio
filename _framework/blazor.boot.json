@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "Gregtorio.Web",
   "resources": {
-    "hash": "sha256-VkhpTVVANT0cpwSSCa1EJpx+Hl4W8yW+P6WsunEcFsA=",
+    "hash": "sha256-/KtYyZJ1otjZbh++s268B4RgTI36tGLTyd33NIxAAHA=",
     "jsModuleNative": {
       "dotnet.native.8.0.25.gv54ggj609.js": "sha256-A16ka545FHaB+QXjyJ4exXh7XpBAAIFnX8YkC4xAng8="
     },
@@ -12,10 +12,10 @@
       "dotnet.native.wasm": "sha256-s6EBTPv470xCV3v7vg6YPKgsWog8JDbzEWXbT6KucuQ="
     },
     "assembly": {
-      "Gregtorio.Content.wasm": "sha256-udcD134UfJhmTxv9x2aThOtqS/JM1mZrW+HmB0yObjA=",
-      "Gregtorio.Core.wasm": "sha256-2V9D/kZlYctPvdKgdg5K2jNAfkGi6RFnNPvuV3Y94iw=",
-      "Gregtorio.Persistence.wasm": "sha256-/upUkfkhCrSxjcJ0vLUkNFbpKGAhDcGkq2fzWlI8Gwo=",
-      "Gregtorio.Web.wasm": "sha256-R2mBtcQEGjvc/MmBPUc8UxX9Z6it8dlRa8WmqRBUg1M=",
+      "Gregtorio.Content.wasm": "sha256-1po3KZYPoHJRHsOojkIMA5ZFeB/sQfgLeoM0Offzw18=",
+      "Gregtorio.Core.wasm": "sha256-8JA1kMJeGa01LL2PZeKwUj6LxiEDqtMhzkPll1mgtOc=",
+      "Gregtorio.Persistence.wasm": "sha256-MavmoCTVfA+I2UJjGN+eDCbiJtMCtlfo1m2YeYYJ5Ys=",
+      "Gregtorio.Web.wasm": "sha256-Uiexlc1WG10WvTwuphcSWWJQmeI8LhXPI5xLjnb5Ljk=",
       "Microsoft.AspNetCore.Authorization.wasm": "sha256-P7oiRqNYJfOrLU0BOj96eYjBZuh64ldKv6WZmX7DW0w=",
       "Microsoft.AspNetCore.Components.Forms.wasm": "sha256-EwbtPkwzkToHvnRMvf7cahQfnYE9B4qbvrAVKe8e3/Y=",
       "Microsoft.AspNetCore.Components.wasm": "sha256-M9r1E8u316MUGZVRTrjZePv1MTcbTsR6FuS6om4S5sE=",

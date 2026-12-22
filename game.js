@@ -8,16 +8,16 @@ window.startGame = (game, hz, units) => {
   const slot = "gregtorio.foundation.v1";
   let size = innerHeight < 740 ? 32 : 40, rotated = false, pointer, dirty = true, region, lastRegion;
   let cameraX = 0, cameraY = 0;
-  let player = call("Advance", 0, 0, 0);
+  let player = call("Advance", 0, 0, 0, 0);
   const report = text => el("result").textContent = text;
 
   let mode = "mine", rigs = 0;
   function icon(canvas, name) {
     const c = canvas.getContext("2d");
     c.imageSmoothingEnabled = false;
-    c.drawImage(art.sprites[name], 0, 0, canvas.width, canvas.height);
+    c.drawImage(art.sprites[name] || art.sprites.test_rig, 0, 0, canvas.width, canvas.height);
   }
-  icon(el("rig"), "test_rig");
+
   function row(item, recipe) {
     const div = document.createElement("div");
     div.className = "row";
@@ -32,21 +32,22 @@ window.startGame = (game, hz, units) => {
   }
   function refresh() {
     const data = call("Inventory");
-    rigs = data.items.find(i => i.id === "base:test_rig").count;
+    rigs = data.available;
     el("capacity").textContent = data.used + " / " + data.capacity;
     el("meter").max = data.capacity;
     el("meter").value = data.used;
-    el("items").replaceChildren(...data.items.map(i => row(i, false)));
+    el("items").replaceChildren(...data.items.filter(i => i.count).map(i => row(i, false)));
     el("recipe").replaceChildren(...data.items.filter(i => i.cost).map(i => row(i, true)));
     el("craft").disabled = !!data.craftError;
-    el("craft").title = data.craftError || "Craft one test rig";
+    el("craft").title = data.craftError || "Craft selected building";
   }
   function select(action) {
+    closePanel();
     mode = action;
-    for (const id of ["mine", "build"]) el(id).setAttribute("aria-pressed", id === mode);
+    for (const id of ["mine", "build", "inspect"]) el(id).setAttribute("aria-pressed", id === mode);
     dirty = true;
-    report(mode === "mine" ? "Click to mine · Shift-click to return one" :
-      rigs ? "Click to place · R rotates" : "Craft a rig first");
+    report(mode === "inspect" ? "Click a machine to inspect" : mode === "mine" ? "Click to mine · Shift-click to return one" :
+      rigs ? "Click to place · R rotates" : "Craft first");
   }
   el("mine").onclick = () => select("mine");
   el("build").onclick = () => select("build");
@@ -56,6 +57,77 @@ window.startGame = (game, hz, units) => {
     el("inventory").setAttribute("aria-expanded", !el("panel").hidden);
   };
   if (innerWidth < 850 || innerHeight < 620) el("inventory").click();
+
+  let selected = 0, working = false, lastPanel = 0, movesKey = "", recipeKey = "";
+  let structures = [], structureTime, structureKey, structureRegion;
+  const operate = (action, key = "", amount = 0) => call("Operate", selected, action, key, amount);
+  function closePanel() {
+    working = false;
+    selected = 0;
+    movesKey = recipeKey = "";
+    el("machine").hidden = true;
+    dirty = true;
+  }
+  for (const b of call("Buildings")) el("building").add(new Option(b.label, b.key));
+  el("building").onchange = e => { call("Choose", e.target.value); refresh(); dirty = true; };
+  el("inspect").onclick = () => select("inspect");
+  el("close").onclick = closePanel;
+  el("process").onchange = e => { working = false; operate("configure", e.target.value); };
+  el("cancel").onclick = () => { working = false; operate("cancel"); };
+  el("enable").onclick = () => operate("enable", "", Number(el("enable").dataset.next));
+  el("vent").onclick = () => {
+    if (confirm("Remove this drained machine and permanently discard its remaining heat?")) operate("vent");
+  };
+  el("work").onpointerdown = e => {
+    if (e.button !== 0) return;
+    el("work").setPointerCapture(e.pointerId);
+    working = true;
+  };
+  for (const event of ["pointercancel", "pointerup", "lostpointercapture"])
+    el("work").addEventListener(event, () => working = false);
+  for (const event of ["blur", "pagehide"]) window.addEventListener(event, () => working = false);
+  document.addEventListener("visibilitychange", () => working = false);
+  function panel() {
+    const p = selected && call("Panel", selected);
+    if (!p) { closePanel(); return false; }
+    el("machine").hidden = false;
+    el("title").textContent = p.title;
+    el("state").textContent = p.state + " · Pack " + el("capacity").textContent;
+    const process = el("process");
+    const options = JSON.stringify(p.recipes);
+    if (options !== recipeKey) {
+      process.replaceChildren(new Option("Choose a recipe…",""), ...p.recipes.map(r => new Option(r.label,r.key)));
+      process.options[0].disabled = true;
+      recipeKey = options;
+    }
+    process.hidden = !p.recipes.length;
+    process.value = p.selected;
+    process.disabled = p.active;
+    process.title = p.active ? "Finish or cancel before switching" : "";
+    el("details").textContent = p.details;
+    el("progress").hidden = !p.duration;
+    el("progress").max = p.duration || 1;
+    el("progress").value = p.progress;
+    el("ticks").textContent = p.duration ? p.progress + " / " + p.duration + " ticks" : "";
+    el("enable").hidden = !p.fuel || !p.selected;
+    el("enable").textContent = p.enabled ? "Pause" : "Enable";
+    el("enable").dataset.next = p.enabled ? "0" : "1";
+    el("work").hidden = !p.manual || !p.selected;
+    el("cancel").hidden = !p.active;
+    el("vent").hidden = !p.heat;
+    el("buffers").textContent = p.buffers;
+    const actions = JSON.stringify(p.transfers);
+    if (actions !== movesKey) {
+      el("moves").replaceChildren(...p.transfers.map(t => {
+        const button = document.createElement("button");
+        button.textContent = t.label + " (max " + t.max + ")";
+        button.onclick = e => operate("transfer", t.key, e.shiftKey ? t.max : 1);
+        return button;
+      }));
+      movesKey = actions;
+    }
+    return true;
+  }
 
   function resize() {
     canvas.width = innerWidth;
@@ -68,7 +140,7 @@ window.startGame = (game, hz, units) => {
   addEventListener("keyup", e => keys.delete(e.code));
   addEventListener("keydown", e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-    const command = { KeyR:"rotate", KeyB:"build", KeyM:"mine", KeyI:"inventory", KeyC:"craft" }[e.code];
+    const command = { KeyE:"inspect", Escape:"close", KeyR:"rotate", KeyB:"build", KeyM:"mine", KeyI:"inventory", KeyC:"craft" }[e.code];
     if (command) {
       if (command === "craft" && el("craft").disabled) report(el("craft").title);
       else el(command).click();
@@ -92,7 +164,8 @@ window.startGame = (game, hz, units) => {
       const json = localStorage.getItem(slot);
       if (json === null) return report("No local save");
       call("Load", json);
-      player = call("Advance", 0, 0, 0);
+      closePanel();
+      player = call("Advance", 0, 0, 0, 0);
       lastRegion = null;
       dirty = true;
       refresh();
@@ -104,6 +177,22 @@ window.startGame = (game, hz, units) => {
   canvas.onmouseleave = () => { pointer = null; dirty = true; };
   canvas.oncontextmenu = e => e.preventDefault();
   canvas.onmousedown = e => {
+    if (e.button === 0 && mode === "inspect") {
+      closePanel();
+      selected = call("Target", ...tile(e));
+      if (!panel()) report("Choose a machine or crate");
+      return;
+    }
+    if (e.button === 2) {
+      const id = call("Target", ...tile(e));
+      if (id && call("Panel", id)?.heat) {
+        closePanel();
+        selected = id;
+        panel();
+        report("Drain buffers, then confirm heat vent");
+        return;
+      }
+    }
     if (e.button === 0 || e.button === 2)
       call("Act", ...tile(e), rotated, e.button === 2 ? "remove" :
         mode === "mine" && e.shiftKey ? "return" : mode);
@@ -127,6 +216,33 @@ window.startGame = (game, hz, units) => {
     ctx.setTransform(size / 32, 0, 0, size / 32, cameraX, cameraY);
     ctx.imageSmoothingEnabled = false;
     for (let i = 0; i < region.length; i++) art.paint(ctx, left + i % w, top + Math.floor(i / w), region[i]);
+    if (structureKey !== key || structureTime !== lastPanel || structureRegion !== region) {
+      structures = call("Structures", left, top, w, h);
+      structureKey = key;
+      structureTime = lastPanel;
+      structureRegion = region;
+    }
+    for (const b of structures) {
+      const x = b.x * 32, y = b.y * 32;
+      ctx.fillStyle = "#263844";
+      ctx.fillRect(x,y,b.w*32,b.h*32);
+      b.sprite.forEach((row,j) => [...row].forEach((ch,i) => {
+        if (ch === ".") return;
+        ctx.fillStyle = b.colors[+ch];
+        ctx.fillRect(x+i*b.w*4,y+j*b.h*4,b.w*4,b.h*4);
+      }));
+      if (b.id === selected) {
+        ctx.strokeStyle = "#ffc261";
+        ctx.strokeRect(x,y,b.w*32,b.h*32);
+      }
+      if (b.blocked || b.running) {
+        ctx.fillStyle = b.running ? "#91ffd1" : "#ffbc62";
+        ctx.fillRect(x,y,13,14);
+        ctx.fillStyle = "#101820";
+        ctx.font = "bold 12px monospace";
+        ctx.fillText(b.running ? "▶" : "!",x+2,y+11);
+      }
+    }
     ctx.drawImage(art.sprites.player, player.x * 32 / units - 16, player.y * 32 / units - 16, 32, 32);
     el("coords").textContent = "TERRA  " + Math.floor(player.x / units) + ", " + Math.floor(player.y / units);
     const tip = el("target");
@@ -134,13 +250,14 @@ window.startGame = (game, hz, units) => {
     if (!pointer) return;
     const [tx, ty] = tile(pointer);
     let cells;
+    if (mode === "inspect") return;
     if (mode === "mine") {
       const info = call("Inspect", tx, ty);
       cells = [{x:tx, y:ty, reason:info.name ? info.reason : null}];
       if (!info.water && !info.name && info.reason !== "Occupied") return;
       tip.textContent = info.name ? info.name + " · " + info.remaining + " left" : "Test rig";
       if (info.water) tip.textContent = info.reason;
-      else if (info.reason === "Occupied") tip.textContent = "Rig · Right click to recover";
+      else if (info.reason === "Occupied") tip.textContent = "E to inspect · Right click to recover";
       else if (info.reason) tip.textContent += " · " + info.reason;
       if (info.name && info.reason !== "Occupied") tip.textContent += " · Shift-click to return";
     } else {
@@ -175,15 +292,21 @@ window.startGame = (game, hz, units) => {
     debt -= ticks;
     if (ticks) {
       const axis = (a, b) => Number(keys.has(a)) - Number(keys.has(b));
-      const next = call("Advance", ticks, axis("KeyD", "KeyA"), axis("KeyS", "KeyW"));
+      const next = call("Advance", ticks, axis("KeyD", "KeyA"), axis("KeyS", "KeyW"), working ? selected : 0);
       if (next.status) {
         report(next.status);
+        if (selected) panel();
         refresh();
         lastRegion = null;
         dirty = true;
       }
       if (next.x !== player.x || next.y !== player.y) dirty = true;
       player = next;
+    }
+    if (now - lastPanel >= 150) {
+      lastPanel = now;
+      if (selected) panel();
+      if (structures.length) dirty = true;
     }
     if (dirty) { draw(); dirty = false; }
     requestAnimationFrame(frame);
